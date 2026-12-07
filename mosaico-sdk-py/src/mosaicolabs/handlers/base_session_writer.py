@@ -16,6 +16,7 @@ from mosaicolabs.comm.connection import ConnectionContext
 from mosaicolabs.comm.do_action import (
     _do_action,
     _DoActionSessionCreateResponse,
+    _DoActionSessionFinalizeResponse,
     _DoActionTopicCreateResponse,
 )
 from mosaicolabs.enum import (
@@ -310,16 +311,22 @@ class _BaseSessionWriter(ABC):
         self._check_entered()
         if self._status == SessionStatus.Pending:
             try:
-                _do_action(
+                act_resp = _do_action(
                     client=self._connection.flight_client,
                     action=FlightAction.SESSION_FINALIZE,
                     request=requests_pb2.SessionUuid(session_uuid=self._uuid),
-                    expected_type=None,
+                    expected_type=_DoActionSessionFinalizeResponse,
                 )
                 self._status = SessionStatus.Finalized
-                self._logger.info(
-                    f"Session {self._locator}, sequence '{self._name}' finalized successfully."
-                )
+                if act_resp is not None and act_resp.discarded:
+                    self._logger.warning(
+                        f"Session {self._locator}, sequence '{self._name}' has no topics: "
+                        "the server discarded it instead of finalizing it."
+                    )
+                else:
+                    self._logger.info(
+                        f"Session {self._locator}, sequence '{self._name}' finalized successfully."
+                    )
                 return
             except Exception as e:
                 # _do_action raised: re-raise
