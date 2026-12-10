@@ -201,3 +201,7 @@ With the Python SDK, `MosaicoClient.sequence_delete()` does all of this when cal
 ```
 
 Without `recursive=True`, it fails on a sequence that still has sessions.
+
+### Hook events
+
+The [`topic_uploaded`](hooks.md#topic_uploaded) event no longer carries `user_metadata`. A receiver that needs it calls the [`topic_metadata`](actions.md#topic-management) action with its own credentials, so the topic's user metadata is only returned to callers allowed to read it.
