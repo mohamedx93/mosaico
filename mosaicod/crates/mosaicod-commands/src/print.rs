@@ -1,16 +1,16 @@
 use std::{net::IpAddr, time::Instant};
 
-use colored::Colorize;
 use mosaicod_core::{error::PublicError, types};
 use mosaicod_db as db;
 use mosaicod_log as log;
 use mosaicod_store as store;
+use owo_colors::{OwoColorize, Stream};
 use tracing::error;
 
 fn format_addr(is_loopback: bool, msg: String) {
     println!(
         " {} {:10} {}",
-        "=".bold().purple(),
+        "=".if_supports_color(Stream::Stdout, |text| text.bold().purple()),
         if is_loopback { "Local" } else { "Network" },
         msg,
     );
@@ -19,7 +19,7 @@ fn format_addr(is_loopback: bool, msg: String) {
 /// Enable or disable colors based on the log format.
 pub fn set_colors(format: log::Format) {
     if matches!(format, log::Format::Plain) {
-        colored::control::set_override(false);
+        owo_colors::set_override(false);
     }
 }
 
@@ -33,17 +33,31 @@ pub fn startup_info(
 ) {
     println!(
         "\n{:^12} {} {} {} {}\n {}",
-        "mosaicod".on_purple().black().bold(),
-        version.purple(),
-        "ready in".dimmed(),
-        startup_time.elapsed().as_millis().to_string().bold(),
-        "ms".dimmed(),
-        "|".bold().purple()
+        "mosaicod".if_supports_color(Stream::Stdout, |text| text.on_purple().black().bold()),
+        version.if_supports_color(Stream::Stdout, |text| text.purple()),
+        "ready in".if_supports_color(Stream::Stdout, |text| text.dimmed()),
+        startup_time
+            .elapsed()
+            .as_millis()
+            .to_string()
+            .if_supports_color(Stream::Stdout, |text| text.bold()),
+        "ms".if_supports_color(Stream::Stdout, |text| text.dimmed()),
+        "|".if_supports_color(Stream::Stdout, |text| text.bold().purple())
     );
 
     if host.is_loopback() {
-        format_addr(true, format!("{}:{}", host, port).cyan().to_string());
-        format_addr(false, "use --host to expose".dimmed().to_string());
+        format_addr(
+            true,
+            format!("{}:{}", host, port)
+                .if_supports_color(Stream::Stdout, |text| text.cyan())
+                .to_string(),
+        );
+        format_addr(
+            false,
+            "use --host to expose"
+                .if_supports_color(Stream::Stdout, |text| text.dimmed())
+                .to_string(),
+        );
     } else if host.is_unspecified() {
         // List all machine's network interfaces.
         let addrs = if_addrs::get_if_addrs().unwrap_or_default();
@@ -51,34 +65,61 @@ pub fn startup_info(
             if let IpAddr::V4(ip_v4) = interface.ip() {
                 format_addr(
                     ip_v4.is_loopback(),
-                    format!("{}:{}", ip_v4, port).cyan().to_string(),
+                    format!("{}:{}", ip_v4, port)
+                        .if_supports_color(Stream::Stdout, |text| text.cyan())
+                        .to_string(),
                 );
             }
         }
     } else {
-        format_addr(false, format!("{}:{}", host, port).cyan().to_string());
+        format_addr(
+            false,
+            format!("{}:{}", host, port)
+                .if_supports_color(Stream::Stdout, |text| text.cyan())
+                .to_string(),
+        );
     }
 
-    println!(" {}", "|".bold().purple());
-    println!(" {} {:10} {}", "=".bold().purple(), "Store", store);
+    println!(
+        " {}",
+        "|".if_supports_color(Stream::Stdout, |text| text.bold().purple())
+    );
     println!(
         " {} {:10} {}",
-        "=".bold().purple(),
+        "=".if_supports_color(Stream::Stdout, |text| text.bold().purple()),
+        "Store",
+        store
+    );
+    println!(
+        " {} {:10} {}",
+        "=".if_supports_color(Stream::Stdout, |text| text.bold().purple()),
         "Database",
-        db_config.db_url.to_string().yellow()
+        db_config
+            .db_url
+            .to_string()
+            .if_supports_color(Stream::Stdout, |text| text.yellow())
     );
     println!();
-    println!("{}", "Press Ctrl+C to stop.".dimmed());
+    println!(
+        "{}",
+        "Press Ctrl+C to stop.".if_supports_color(Stream::Stdout, |text| text.dimmed())
+    );
     println!();
 }
 
 pub fn error(err: impl AsRef<dyn PublicError + Send + Sync>) {
-    eprintln!("{} {msg}.", "error:".red(), msg = err.as_ref().error());
+    eprintln!(
+        "{} {msg}.",
+        "error:".if_supports_color(Stream::Stderr, |text| text.red()),
+        msg = err.as_ref().error()
+    );
     error!("{:?}", err.as_ref());
     if let Some(link) = err.as_ref().documentation_link() {
         eprintln!(
             "\nFor more information visit {doc}",
-            doc = link.to_string().cyan()
+            doc = link
+                .to_string()
+                .if_supports_color(Stream::Stderr, |text| text.cyan())
         );
     }
 }
@@ -89,20 +130,23 @@ pub fn store_display_name(store: &store::StoreRef) -> String {
         store::Target::Filesystem(path) => {
             format!(
                 "{} {}{}{}",
-                path.to_string_lossy().yellow(),
-                "[".dimmed(),
-                "local".cyan(),
-                "]".dimmed()
+                path.to_string_lossy()
+                    .if_supports_color(Stream::Stdout, |text| text.yellow()),
+                "[".if_supports_color(Stream::Stdout, |text| text.dimmed()),
+                "local".if_supports_color(Stream::Stdout, |text| text.cyan()),
+                "]".if_supports_color(Stream::Stdout, |text| text.dimmed())
             )
         }
         store::Target::S3Compatible(bucket) => {
             format!(
                 "{}{} {}{}{}",
-                "s3://".yellow(),
-                bucket.to_string().yellow(),
-                "[".dimmed(),
-                "remote".cyan(),
-                "]".dimmed(),
+                "s3://".if_supports_color(Stream::Stdout, |text| text.yellow()),
+                bucket
+                    .to_string()
+                    .if_supports_color(Stream::Stdout, |text| text.yellow()),
+                "[".if_supports_color(Stream::Stdout, |text| text.dimmed()),
+                "remote".if_supports_color(Stream::Stdout, |text| text.cyan()),
+                "]".if_supports_color(Stream::Stdout, |text| text.dimmed()),
             )
         }
     }
@@ -157,20 +201,34 @@ pub fn print_instance_list(
     const W_HEARTBEAT: usize = 22;
 
     let mut header = vec![
-        format!("{:<W_PROCESS$}", "PROCESS").bold().to_string(),
-        format!("{:<W_MODE$}", "MODE").bold().to_string(),
-        format!("{:<W_ID$}", "ID").bold().to_string(),
-        format!("{:<W_HOST$}", "HOST").bold().to_string(),
-        format!("{:<W_PID$}", "PID").bold().to_string(),
+        format!("{:<W_PROCESS$}", "PROCESS")
+            .if_supports_color(Stream::Stdout, |text| text.bold())
+            .to_string(),
+        format!("{:<W_MODE$}", "MODE")
+            .if_supports_color(Stream::Stdout, |text| text.bold())
+            .to_string(),
+        format!("{:<W_ID$}", "ID")
+            .if_supports_color(Stream::Stdout, |text| text.bold())
+            .to_string(),
+        format!("{:<W_HOST$}", "HOST")
+            .if_supports_color(Stream::Stdout, |text| text.bold())
+            .to_string(),
+        format!("{:<W_PID$}", "PID")
+            .if_supports_color(Stream::Stdout, |text| text.bold())
+            .to_string(),
     ];
     if verbose {
         header.push(
             format!("{:<W_STARTED$}", "STARTED (UTC)")
-                .bold()
+                .if_supports_color(Stream::Stdout, |text| text.bold())
                 .to_string(),
         );
     }
-    header.push(format!("{:<W_UPTIME$}", "UPTIME").bold().to_string());
+    header.push(
+        format!("{:<W_UPTIME$}", "UPTIME")
+            .if_supports_color(Stream::Stdout, |text| text.bold())
+            .to_string(),
+    );
     let heartbeat_header = if verbose {
         "LAST HEARTBEAT (UTC)"
     } else {
@@ -178,10 +236,14 @@ pub fn print_instance_list(
     };
     header.push(
         format!("{:<W_HEARTBEAT$}", heartbeat_header)
-            .bold()
+            .if_supports_color(Stream::Stdout, |text| text.bold())
             .to_string(),
     );
-    header.push("STATUS".bold().to_string());
+    header.push(
+        "STATUS"
+            .if_supports_color(Stream::Stdout, |text| text.bold())
+            .to_string(),
+    );
 
     println!("{}", header.join(" "));
 
@@ -192,9 +254,16 @@ pub fn print_instance_list(
 
     if instances.is_empty() {
         if show_dead {
-            println!("{}", "No instances.".dimmed());
+            println!(
+                "{}",
+                "No instances.".if_supports_color(Stream::Stdout, |text| text.dimmed())
+            );
         } else {
-            println!("{}", "No instances. Try with --all to see more.".dimmed());
+            println!(
+                "{}",
+                "No instances. Try with --all to see more."
+                    .if_supports_color(Stream::Stdout, |text| text.dimmed())
+            );
         }
 
         return;
@@ -225,9 +294,15 @@ pub fn print_instance_list(
         };
 
         let status_str = match status {
-            types::InstanceStatus::Alive => "alive".green(),
-            types::InstanceStatus::Stale => "stale".yellow(),
-            types::InstanceStatus::Dead => "dead".red(),
+            types::InstanceStatus::Alive => "alive"
+                .if_supports_color(Stream::Stdout, |text| text.green())
+                .to_string(),
+            types::InstanceStatus::Stale => "stale"
+                .if_supports_color(Stream::Stdout, |text| text.yellow())
+                .to_string(),
+            types::InstanceStatus::Dead => "dead"
+                .if_supports_color(Stream::Stdout, |text| text.red())
+                .to_string(),
         };
 
         let mut row = vec![
@@ -249,7 +324,7 @@ pub fn print_instance_list(
             format_elapsed_since(jiff::Timestamp::now().duration_since(last_heartbeat_datetime))
         };
         row.push(format!("{:<W_HEARTBEAT$}", heartbeat_str));
-        row.push(status_str.to_string());
+        row.push(status_str);
 
         println!("{}", row.join(" "));
     }
@@ -262,10 +337,16 @@ pub fn print_cleanup_status(
     latest: Option<&db::CleanupLogRecord>,
     instances: &[db::InstanceRegistryRecord],
 ) {
-    print!("{} ", "Cleanup:".bold());
+    print!(
+        "{} ",
+        "Cleanup:".if_supports_color(Stream::Stdout, |text| text.bold())
+    );
 
     let Some(log) = latest else {
-        println!("{}", "no run recorded yet".dimmed());
+        println!(
+            "{}",
+            "no run recorded yet".if_supports_color(Stream::Stdout, |text| text.dimmed())
+        );
         return;
     };
 
@@ -290,14 +371,14 @@ pub fn print_cleanup_status(
             if interrupted {
                 println!(
                     "{} — started {:.0}{}, run never completed (instance no longer alive)",
-                    "INTERRUPTED".red(),
+                    "INTERRUPTED".if_supports_color(Stream::Stdout, |text| text.red()),
                     log.start_datetime(),
                     by_instance,
                 );
             } else {
                 println!(
                     "{} — started {:.0}{}",
-                    "RUNNING".yellow(),
+                    "RUNNING".if_supports_color(Stream::Stdout, |text| text.yellow()),
                     log.start_datetime(),
                     by_instance,
                 );
@@ -306,7 +387,7 @@ pub fn print_cleanup_status(
         Some(end) => {
             println!(
                 "{} — last run {:.0} .. {:.0}{}",
-                "IDLE".green(),
+                "IDLE".if_supports_color(Stream::Stdout, |text| text.green()),
                 log.start_datetime(),
                 end,
                 by_instance,

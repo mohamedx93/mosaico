@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
 use clap::Subcommand;
-use colored::Colorize;
 use mosaicod_config::default;
 use mosaicod_core::{self as core, error::PublicResult as Result, types};
 use mosaicod_db as db;
 use mosaicod_facade as facade;
 use mosaicod_query as query;
+use owo_colors::{OwoColorize, Stream};
 
 use crate::{Context, Execute, common};
 
@@ -92,9 +92,9 @@ fn print_hook_list(hooks: &[types::Hook]) {
 
     println!(
         "{} {} {}",
-        format!("{:<W_ID$}", "ID").bold(),
-        format!("{:<W_CREATED$}", "CREATED").bold(),
-        "URL".bold(),
+        format!("{:<W_ID$}", "ID").if_supports_color(Stream::Stdout, |text| text.bold()),
+        format!("{:<W_CREATED$}", "CREATED").if_supports_color(Stream::Stdout, |text| text.bold()),
+        "URL".if_supports_color(Stream::Stdout, |text| text.bold()),
     );
 
     for hook in hooks {

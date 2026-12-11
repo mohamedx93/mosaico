@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
 use clap::{ArgGroup, Subcommand};
-use colored::Colorize;
 use mosaicod_config::default;
 use mosaicod_core::{self as core, error::PublicResult as Result, types};
 use mosaicod_db as db;
 use mosaicod_facade as facade;
 use mosaicod_query as query;
+use owo_colors::{OwoColorize, Stream};
 use tracing::error;
 
 use crate::{Context, Execute, common};
@@ -242,31 +242,49 @@ fn print_authz_policy_details(policy: types::ApiKey) {
     let created_datetime: types::DateTime = policy.created_at.into();
     let expired_datetime: Option<types::DateTime> = policy.expires_at.map(|t| t.into());
 
-    println!("{:>13} {}", "CREATED:".bold(), created_datetime);
-
-    println!("{:>13} {}", "PERMISSIONS:".bold(), policy.permission);
+    println!(
+        "{:>13} {}",
+        "CREATED:".if_supports_color(Stream::Stdout, |text| text.bold()),
+        created_datetime
+    );
 
     println!(
         "{:>13} {}",
-        "EXPIRES:".bold(),
+        "PERMISSIONS:".if_supports_color(Stream::Stdout, |text| text.bold()),
+        policy.permission
+    );
+
+    println!(
+        "{:>13} {}",
+        "EXPIRES:".if_supports_color(Stream::Stdout, |text| text.bold()),
         if let Some(ts) = expired_datetime {
             ts.to_string()
         } else {
-            "never".yellow().to_string()
+            "never"
+                .if_supports_color(Stream::Stdout, |text| text.yellow())
+                .to_string()
         }
     );
 
     println!(
         "{:>13} {}",
-        "EXPIRED:".bold(),
+        "EXPIRED:".if_supports_color(Stream::Stdout, |text| text.bold()),
         if policy.is_expired() {
-            "expired".red()
+            "expired"
+                .if_supports_color(Stream::Stdout, |text| text.red())
+                .to_string()
         } else {
-            "valid".green()
+            "valid"
+                .if_supports_color(Stream::Stdout, |text| text.green())
+                .to_string()
         }
     );
 
-    println!("{:>13} {}", "DESCRIPTION:".bold(), policy.description);
+    println!(
+        "{:>13} {}",
+        "DESCRIPTION:".if_supports_color(Stream::Stdout, |text| text.bold()),
+        policy.description
+    );
 }
 
 fn print_authz_policy_list(policies: Vec<types::ApiKey>) {
@@ -278,26 +296,36 @@ fn print_authz_policy_list(policies: Vec<types::ApiKey>) {
 
     println!(
         "{} {} {} {} {} {}",
-        format!("{:<W_FINGERPRINT$}", "FINGERPRINT").bold(),
-        format!("{:<W_CREATED$}", "CREATED").bold(),
-        format!("{:<W_EXPIRES$}", "EXPIRES").bold(),
-        format!("{:<W_STATUS$}", "STATUS").bold(),
-        format!("{:<W_PERMISSIONS$}", "PERMISSIONS").bold(),
-        "DESCRIPTION".bold(),
+        format!("{:<W_FINGERPRINT$}", "FINGERPRINT")
+            .if_supports_color(Stream::Stdout, |text| text.bold()),
+        format!("{:<W_CREATED$}", "CREATED").if_supports_color(Stream::Stdout, |text| text.bold()),
+        format!("{:<W_EXPIRES$}", "EXPIRES").if_supports_color(Stream::Stdout, |text| text.bold()),
+        format!("{:<W_STATUS$}", "STATUS").if_supports_color(Stream::Stdout, |text| text.bold()),
+        format!("{:<W_PERMISSIONS$}", "PERMISSIONS")
+            .if_supports_color(Stream::Stdout, |text| text.bold()),
+        "DESCRIPTION".if_supports_color(Stream::Stdout, |text| text.bold()),
     );
 
     for policy in policies {
         let created: types::DateTime = policy.created_at.into();
 
         let expires = match policy.expires_at {
-            Some(ts) => format!("{:<W_EXPIRES$}", types::DateTime::from(ts).to_string()).white(),
-            None => format!("{:<W_EXPIRES$}", "never").yellow(),
+            Some(ts) => format!("{:<W_EXPIRES$}", types::DateTime::from(ts).to_string())
+                .if_supports_color(Stream::Stdout, |text| text.white())
+                .to_string(),
+            None => format!("{:<W_EXPIRES$}", "never")
+                .if_supports_color(Stream::Stdout, |text| text.yellow())
+                .to_string(),
         };
 
         let status = if policy.is_expired() {
-            format!("{:<W_STATUS$}", "expired").red()
+            format!("{:<W_STATUS$}", "expired")
+                .if_supports_color(Stream::Stdout, |text| text.red())
+                .to_string()
         } else {
-            format!("{:<W_STATUS$}", "valid").green()
+            format!("{:<W_STATUS$}", "valid")
+                .if_supports_color(Stream::Stdout, |text| text.green())
+                .to_string()
         };
 
         println!(
